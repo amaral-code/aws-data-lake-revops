@@ -6,7 +6,7 @@
 
 Três camadas no S3 (bronze, silver e gold), dois jobs PySpark no Glue e consultas no Athena, sobre as cópias do Salesforce que o [projeto 05](https://github.com/amaral-code/aws-salesforce-ingestion) grava. Dados sintéticos, do [gerador](https://github.com/amaral-code/novatech-data-generator) (01); a NovaTech é fictícia. É o projeto 06 da série.
 
-> **Nunca rodou na AWS de verdade.** O CI roda os jobs na imagem oficial do Glue 5, e o SQL do Athena é traduzido e roda no DuckDB.
+> **Metade rodou na AWS de verdade (03/12/2026).** Catálogo e Athena, sim. Os jobs do Glue e o Crawler, **não**: a AWS recusou a criação na minha conta nova (`Account is denied access`). As camadas consultadas foram geradas pelos mesmos jobs PySpark fora da AWS, e o CI os roda na imagem oficial do Glue 5.
 
 ## Problema
 
@@ -47,7 +47,18 @@ Trocar CSV por Parquet é o que faz diferença. Por dia, seriam 1.008 arquivos e
 
 **4. Quatro perguntas em [SQL](sql).** Exemplos: indicação converte 32,9% dos leads e e-mail, 16,4%; a taxa de ganho foi de 43,2% no terceiro trimestre para 28,7% no quarto, que ainda não acabou.
 
-**5. Os testes pegam defeito.** Sete alterações propositais no código foram feitas uma a uma, e os testes falharam em todas. Um deles também achou um erro meu: na mesma sessão do Spark, a segunda execução lia dados velhos da memória.
+**5. O Athena de verdade dá o mesmo resultado.** As quatro consultas, sem mudar uma vírgula, devolveram os mesmos valores do DuckDB (só a ordem de dois canais empatados mudou):
+
+| Consulta | Bytes lidos | Tempo |
+| --- | ---: | ---: |
+| Pipeline por semana | 1.330 | 0,47 s |
+| Taxa de ganho | 219 | 0,49 s |
+| Canais | 344 | 0,57 s |
+| Tempo na etapa | 39.805 | 0,61 s |
+
+Todas muito abaixo dos 10 MB mínimos de cobrança, como a conta do item 2 previa.
+
+**6. Os testes pegam defeito.** Sete alterações propositais no código foram feitas uma a uma, e os testes falharam em todas. Um deles também achou um erro meu: na mesma sessão do Spark, a segunda execução lia dados velhos da memória.
 
 ## Recomendações
 
@@ -57,13 +68,14 @@ Trocar CSV por Parquet é o que faz diferença. Por dia, seriam 1.008 arquivos e
 
 ## Limites
 
-- **Bytes calculados, não medidos**, e preço da tabela pública, sem fatura. O volume mil vezes maior é fabricado.
+- **Na comparação de formatos, os bytes são calculados**, e o preço é o da tabela pública, sem fatura. Medido no Athena, só o item 5. O volume mil vezes maior é fabricado.
 - **A bronze é fabricada** no formato do 05, e o valor do negócio não muda com o tempo no gerador.
 - **O lago não conhece o passado anterior à primeira carga** (01/11/2026): não dá para ver o funil de setembro.
 - **O tempo na etapa** (consulta 4) só vê passagens que começaram e acabaram em novembro, então puxa para baixo.
 - **Gravar por cima não é atômico:** quem consultar durante o job pode ver tabela vazia. Iceberg resolveria.
-- **DuckDB não é Athena:** a tradução pode esconder diferença de dialeto. O painel no QuickSight, opcional, não foi feito.
-- **Crawler, gatilhos e permissões** só passaram pelo `cfn-lint` e por testes de texto.
+- O painel no QuickSight, opcional, não foi feito.
+- **Jobs, Crawler, gatilhos e as permissões deles** nunca rodaram na AWS: só `cfn-lint`, testes de texto e a imagem oficial.
+- **Na AWS, o balde é próprio, com a bronze fabricada**, para não misturar com a ingestão real do 05.
 
 ## CI/CD
 
@@ -94,15 +106,17 @@ Para implantar (**gera custo**), depois do projeto 05, envie `lago.zip` e `lago/
 aws cloudformation deploy --template-file infra/template.yaml --stack-name novatech-lago --capabilities CAPABILITY_IAM --parameter-overrides Balde=<balde> EmailDoAlarme=<email>
 ```
 
+Conta nova sem acesso ao Glue: acrescente `ComCrawler=nao ComJobs=nao`, e ficam só o catálogo e o Athena.
+
 ---
 
 ## English
 
-A bronze/silver/gold data lake for NovaTech, a fictional B2B SaaS: two PySpark Glue jobs and Athena queries over the Salesforce copies from project 05. Project 06 of a series. **Never run on real AWS:** CI runs the jobs on the official Glue 5 image; Athena SQL is transpiled to DuckDB.
+A bronze/silver/gold data lake for NovaTech, a fictional B2B SaaS: two PySpark Glue jobs and Athena queries over the Salesforce copies from project 05. Project 06 of a series. **Half of it has run on real AWS:** the catalog and Athena did; AWS refused to create Glue jobs and the crawler in this new account, so the layers were produced by the same PySpark jobs outside AWS.
 
 **Problem.** Bronze keeps every version with intended duplicates. Summing it directly shows 334 open-deal rows worth R$ 8.67M; the truth is 94 deals and R$ 2.29M.
 
-**Result.** The daily pipeline matches the source generator on all 31 days, including test deals that existed and were later deleted. Re-running changes nothing. At today's size partitioning saves nothing, because Athena bills at least 10 MB per query; with 1,000x more (fabricated) rows, Parquet cuts CSV's cost from US$ 1.354 to about 0.05 per thousand queries. At list price Glue dominates: two one-minute daily jobs cost about US$ 0.88 a month. Seven deliberate code mutations were all caught. Bytes are computed from Parquet footers, not measured; overwrites are not atomic; history before the first load does not exist.
+**Result.** The daily pipeline matches the source generator on all 31 days, including test deals that existed and were later deleted. Re-running changes nothing. At today's size partitioning saves nothing, because Athena bills at least 10 MB per query; with 1,000x more (fabricated) rows, Parquet cuts CSV's cost from US$ 1.354 to about 0.05 per thousand queries. At list price Glue dominates: two one-minute daily jobs cost about US$ 0.88 a month. Seven deliberate code mutations were all caught. On real Athena the four queries returned the same values as DuckDB, reading 219 to 39,805 bytes. Format comparison bytes are computed from Parquet footers; overwrites are not atomic; history before the first load does not exist.
 
 ## Licença · License
 
