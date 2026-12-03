@@ -56,6 +56,9 @@ def s3(*pastas):
 BALDE = "arn:${AWS::Partition}:s3:::${Balde}"
 GLUE = "arn:${AWS::Partition}:glue:${AWS::Region}:${AWS::AccountId}:"
 LOGS = ["arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws-glue/*"]
+# conta nova da AWS pode ter o Glue fechado: o catálogo e o Athena não dependem dele
+OPCIONAIS = {"ComCrawler": ["PapelDoCrawler", "Crawler", "AgendaDoCrawler"],
+             "ComJobs": ["PapelDoGlue", "JobSilver", "JobGold", "Agenda", "DepoisDaSilver", "Avisos", "AvisosPolitica", "JobFalhou"]}
 
 
 def template() -> dict:
@@ -100,9 +103,14 @@ def template() -> dict:
             "EventPattern": {"source": ["aws.glue"], "detail-type": ["Glue Job State Change"],
                              "detail": {"jobName": ["novatech-silver", "novatech-gold"], "state": ["FAILED", "TIMEOUT", "ERROR"]}},
             "Targets": [{"Arn": Ref("Avisos"), "Id": "email"}]}}}
+    for condicao, nomes in OPCIONAIS.items():
+        for nome in nomes:
+            r[nome]["Condition"] = condicao
     return {"AWSTemplateFormatVersion": "2010-09-09", "Description": "Lago da NovaTech: Glue e Athena sobre o balde da ingestao (gerado por infra/gerar.py)",
             "Parameters": {"Balde": {"Type": "String", "Description": "Balde criado pelo projeto aws-salesforce-ingestion"},
-                           "EmailDoAlarme": {"Type": "String"}}, "Resources": r}
+                           "EmailDoAlarme": {"Type": "String"},
+                           **{c: {"Type": "String", "Default": "sim", "AllowedValues": ["sim", "nao"]} for c in OPCIONAIS}},
+            "Conditions": {c: {"Fn::Equals": [Ref(c), "sim"]} for c in OPCIONAIS}, "Resources": r}
 
 
 if __name__ == "__main__":

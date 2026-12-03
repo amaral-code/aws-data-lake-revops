@@ -6,6 +6,27 @@ Parameters:
     Description: Balde criado pelo projeto aws-salesforce-ingestion
   EmailDoAlarme:
     Type: String
+  ComCrawler:
+    Type: String
+    Default: sim
+    AllowedValues:
+    - sim
+    - nao
+  ComJobs:
+    Type: String
+    Default: sim
+    AllowedValues:
+    - sim
+    - nao
+Conditions:
+  ComCrawler:
+    Fn::Equals:
+    - !Ref 'ComCrawler'
+    - sim
+  ComJobs:
+    Fn::Equals:
+    - !Ref 'ComJobs'
+    - sim
 Resources:
   BancoBronze:
     Type: AWS::Glue::Database
@@ -311,6 +332,7 @@ Resources:
             - logs:PutLogEvents
             Resource:
             - !Sub 'arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws-glue/*'
+    Condition: ComJobs
   PapelDoCrawler:
     Type: AWS::IAM::Role
     Properties:
@@ -359,6 +381,7 @@ Resources:
             - logs:PutLogEvents
             Resource:
             - !Sub 'arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws-glue/*'
+    Condition: ComCrawler
   Crawler:
     Type: AWS::Glue::Crawler
     Properties:
@@ -374,6 +397,7 @@ Resources:
       SchemaChangePolicy:
         UpdateBehavior: LOG
         DeleteBehavior: LOG
+    Condition: ComCrawler
   JobSilver:
     Type: AWS::Glue::Job
     Properties:
@@ -396,6 +420,7 @@ Resources:
         --extra-py-files: !Sub 's3://${Balde}/codigo/lago.zip'
         --enable-metrics: 'true'
         --job-bookmark-option: job-bookmark-disable
+    Condition: ComJobs
   JobGold:
     Type: AWS::Glue::Job
     Properties:
@@ -418,6 +443,7 @@ Resources:
         --extra-py-files: !Sub 's3://${Balde}/codigo/lago.zip'
         --enable-metrics: 'true'
         --job-bookmark-option: job-bookmark-disable
+    Condition: ComJobs
   Agenda:
     Type: AWS::Glue::Trigger
     Properties:
@@ -426,6 +452,7 @@ Resources:
       StartOnCreation: true
       Actions:
       - JobName: !Ref 'JobSilver'
+    Condition: ComJobs
   AgendaDoCrawler:
     Type: AWS::Glue::Trigger
     Properties:
@@ -434,6 +461,7 @@ Resources:
       StartOnCreation: true
       Actions:
       - CrawlerName: !Ref 'Crawler'
+    Condition: ComCrawler
   DepoisDaSilver:
     Type: AWS::Glue::Trigger
     Properties:
@@ -446,6 +474,7 @@ Resources:
         - JobName: !Ref 'JobSilver'
           LogicalOperator: EQUALS
           State: SUCCEEDED
+    Condition: ComJobs
   Consultas:
     Type: AWS::Athena::WorkGroup
     Properties:
@@ -466,6 +495,7 @@ Resources:
       Subscription:
       - Protocol: email
         Endpoint: !Ref 'EmailDoAlarme'
+    Condition: ComJobs
   AvisosPolitica:
     Type: AWS::SNS::TopicPolicy
     Properties:
@@ -479,6 +509,7 @@ Resources:
             Service: events.amazonaws.com
           Action: sns:Publish
           Resource: !Ref 'Avisos'
+    Condition: ComJobs
   JobFalhou:
     Type: AWS::Events::Rule
     Properties:
@@ -498,3 +529,4 @@ Resources:
       Targets:
       - Arn: !Ref 'Avisos'
         Id: email
+    Condition: ComJobs
