@@ -1,0 +1,500 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: 'Lago da NovaTech: Glue e Athena sobre o balde da ingestao (gerado por infra/gerar.py)'
+Parameters:
+  Balde:
+    Type: String
+    Description: Balde criado pelo projeto aws-salesforce-ingestion
+  EmailDoAlarme:
+    Type: String
+Resources:
+  BancoBronze:
+    Type: AWS::Glue::Database
+    Properties:
+      CatalogId: !Ref 'AWS::AccountId'
+      DatabaseInput:
+        Name: bronze
+  BancoSilver:
+    Type: AWS::Glue::Database
+    Properties:
+      CatalogId: !Ref 'AWS::AccountId'
+      DatabaseInput:
+        Name: silver
+  BancoGold:
+    Type: AWS::Glue::Database
+    Properties:
+      CatalogId: !Ref 'AWS::AccountId'
+      DatabaseInput:
+        Name: gold
+  TabelaOportunidadeVersoes:
+    Type: AWS::Glue::Table
+    Properties:
+      CatalogId: !Ref 'AWS::AccountId'
+      DatabaseName: !Ref 'BancoSilver'
+      TableInput:
+        Name: oportunidade_versoes
+        TableType: EXTERNAL_TABLE
+        Parameters:
+          classification: parquet
+        StorageDescriptor:
+          Columns:
+          - Name: id
+            Type: string
+          - Name: id_novatech
+            Type: string
+          - Name: conta_id
+            Type: string
+          - Name: etapa
+            Type: string
+          - Name: valor
+            Type: double
+          - Name: tipo
+            Type: string
+          - Name: criada_em
+            Type: date
+          - Name: entrou_na_etapa_em
+            Type: date
+          - Name: fechada
+            Type: boolean
+          - Name: ganha
+            Type: boolean
+          - Name: motivo_da_perda
+            Type: string
+          - Name: apagada
+            Type: boolean
+          - Name: valido_de
+            Type: timestamp
+          - Name: valido_ate
+            Type: timestamp
+          Location: !Sub 's3://${Balde}/silver/oportunidade_versoes/'
+          InputFormat: org.apache.hadoop.hive.ql.io.parquet.MapredParquetInputFormat
+          OutputFormat: org.apache.hadoop.hive.ql.io.parquet.MapredParquetOutputFormat
+          SerdeInfo:
+            SerializationLibrary: org.apache.hadoop.hive.ql.io.parquet.serde.ParquetHiveSerDe
+  TabelaLeadVersoes:
+    Type: AWS::Glue::Table
+    Properties:
+      CatalogId: !Ref 'AWS::AccountId'
+      DatabaseName: !Ref 'BancoSilver'
+      TableInput:
+        Name: lead_versoes
+        TableType: EXTERNAL_TABLE
+        Parameters:
+          classification: parquet
+        StorageDescriptor:
+          Columns:
+          - Name: id
+            Type: string
+          - Name: id_novatech
+            Type: string
+          - Name: situacao
+            Type: string
+          - Name: canal
+            Type: string
+          - Name: setor
+            Type: string
+          - Name: porte
+            Type: string
+          - Name: criado_em
+            Type: date
+          - Name: convertido
+            Type: boolean
+          - Name: convertido_em
+            Type: date
+          - Name: apagado
+            Type: boolean
+          - Name: valido_de
+            Type: timestamp
+          - Name: valido_ate
+            Type: timestamp
+          Location: !Sub 's3://${Balde}/silver/lead_versoes/'
+          InputFormat: org.apache.hadoop.hive.ql.io.parquet.MapredParquetInputFormat
+          OutputFormat: org.apache.hadoop.hive.ql.io.parquet.MapredParquetOutputFormat
+          SerdeInfo:
+            SerializationLibrary: org.apache.hadoop.hive.ql.io.parquet.serde.ParquetHiveSerDe
+  TabelaOportunidade:
+    Type: AWS::Glue::Table
+    Properties:
+      CatalogId: !Ref 'AWS::AccountId'
+      DatabaseName: !Ref 'BancoSilver'
+      TableInput:
+        Name: oportunidade
+        TableType: EXTERNAL_TABLE
+        Parameters:
+          classification: parquet
+        StorageDescriptor:
+          Columns:
+          - Name: id
+            Type: string
+          - Name: id_novatech
+            Type: string
+          - Name: conta_id
+            Type: string
+          - Name: etapa
+            Type: string
+          - Name: valor
+            Type: double
+          - Name: tipo
+            Type: string
+          - Name: criada_em
+            Type: date
+          - Name: entrou_na_etapa_em
+            Type: date
+          - Name: fechada
+            Type: boolean
+          - Name: ganha
+            Type: boolean
+          - Name: motivo_da_perda
+            Type: string
+          - Name: valido_de
+            Type: timestamp
+          Location: !Sub 's3://${Balde}/silver/oportunidade/'
+          InputFormat: org.apache.hadoop.hive.ql.io.parquet.MapredParquetInputFormat
+          OutputFormat: org.apache.hadoop.hive.ql.io.parquet.MapredParquetOutputFormat
+          SerdeInfo:
+            SerializationLibrary: org.apache.hadoop.hive.ql.io.parquet.serde.ParquetHiveSerDe
+  TabelaLead:
+    Type: AWS::Glue::Table
+    Properties:
+      CatalogId: !Ref 'AWS::AccountId'
+      DatabaseName: !Ref 'BancoSilver'
+      TableInput:
+        Name: lead
+        TableType: EXTERNAL_TABLE
+        Parameters:
+          classification: parquet
+        StorageDescriptor:
+          Columns:
+          - Name: id
+            Type: string
+          - Name: id_novatech
+            Type: string
+          - Name: situacao
+            Type: string
+          - Name: canal
+            Type: string
+          - Name: setor
+            Type: string
+          - Name: porte
+            Type: string
+          - Name: criado_em
+            Type: date
+          - Name: convertido
+            Type: boolean
+          - Name: convertido_em
+            Type: date
+          - Name: valido_de
+            Type: timestamp
+          Location: !Sub 's3://${Balde}/silver/lead/'
+          InputFormat: org.apache.hadoop.hive.ql.io.parquet.MapredParquetInputFormat
+          OutputFormat: org.apache.hadoop.hive.ql.io.parquet.MapredParquetOutputFormat
+          SerdeInfo:
+            SerializationLibrary: org.apache.hadoop.hive.ql.io.parquet.serde.ParquetHiveSerDe
+  TabelaPipelineDiario:
+    Type: AWS::Glue::Table
+    Properties:
+      CatalogId: !Ref 'AWS::AccountId'
+      DatabaseName: !Ref 'BancoGold'
+      TableInput:
+        Name: pipeline_diario
+        TableType: EXTERNAL_TABLE
+        Parameters:
+          classification: parquet
+        StorageDescriptor:
+          Columns:
+          - Name: dia
+            Type: date
+          - Name: etapa
+            Type: string
+          - Name: negocios
+            Type: bigint
+          - Name: valor
+            Type: double
+          Location: !Sub 's3://${Balde}/gold/pipeline_diario/'
+          InputFormat: org.apache.hadoop.hive.ql.io.parquet.MapredParquetInputFormat
+          OutputFormat: org.apache.hadoop.hive.ql.io.parquet.MapredParquetOutputFormat
+          SerdeInfo:
+            SerializationLibrary: org.apache.hadoop.hive.ql.io.parquet.serde.ParquetHiveSerDe
+  TabelaFechamentoMensal:
+    Type: AWS::Glue::Table
+    Properties:
+      CatalogId: !Ref 'AWS::AccountId'
+      DatabaseName: !Ref 'BancoGold'
+      TableInput:
+        Name: fechamento_mensal
+        TableType: EXTERNAL_TABLE
+        Parameters:
+          classification: parquet
+        StorageDescriptor:
+          Columns:
+          - Name: mes
+            Type: date
+          - Name: ganhos
+            Type: bigint
+          - Name: perdidos
+            Type: bigint
+          - Name: valor_ganho
+            Type: double
+          - Name: taxa_de_ganho
+            Type: double
+          Location: !Sub 's3://${Balde}/gold/fechamento_mensal/'
+          InputFormat: org.apache.hadoop.hive.ql.io.parquet.MapredParquetInputFormat
+          OutputFormat: org.apache.hadoop.hive.ql.io.parquet.MapredParquetOutputFormat
+          SerdeInfo:
+            SerializationLibrary: org.apache.hadoop.hive.ql.io.parquet.serde.ParquetHiveSerDe
+  TabelaConversaoPorCanal:
+    Type: AWS::Glue::Table
+    Properties:
+      CatalogId: !Ref 'AWS::AccountId'
+      DatabaseName: !Ref 'BancoGold'
+      TableInput:
+        Name: conversao_por_canal
+        TableType: EXTERNAL_TABLE
+        Parameters:
+          classification: parquet
+        StorageDescriptor:
+          Columns:
+          - Name: canal
+            Type: string
+          - Name: leads
+            Type: bigint
+          - Name: convertidos
+            Type: bigint
+          - Name: taxa
+            Type: double
+          Location: !Sub 's3://${Balde}/gold/conversao_por_canal/'
+          InputFormat: org.apache.hadoop.hive.ql.io.parquet.MapredParquetInputFormat
+          OutputFormat: org.apache.hadoop.hive.ql.io.parquet.MapredParquetOutputFormat
+          SerdeInfo:
+            SerializationLibrary: org.apache.hadoop.hive.ql.io.parquet.serde.ParquetHiveSerDe
+  PapelDoGlue:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+        - Effect: Allow
+          Principal:
+            Service: glue.amazonaws.com
+          Action: sts:AssumeRole
+          Condition:
+            StringEquals:
+              aws:SourceAccount: !Ref 'AWS::AccountId'
+      Policies:
+      - PolicyName: lago
+        PolicyDocument:
+          Version: '2012-10-17'
+          Statement:
+          - Effect: Allow
+            Action: s3:GetObject
+            Resource:
+            - !Sub 'arn:${AWS::Partition}:s3:::${Balde}/bronze/*'
+            - !Sub 'arn:${AWS::Partition}:s3:::${Balde}/silver/*'
+            - !Sub 'arn:${AWS::Partition}:s3:::${Balde}/gold/*'
+            - !Sub 'arn:${AWS::Partition}:s3:::${Balde}/quarentena/*'
+            - !Sub 'arn:${AWS::Partition}:s3:::${Balde}/codigo/*'
+          - Effect: Allow
+            Action:
+            - s3:PutObject
+            - s3:DeleteObject
+            Resource:
+            - !Sub 'arn:${AWS::Partition}:s3:::${Balde}/silver/*'
+            - !Sub 'arn:${AWS::Partition}:s3:::${Balde}/gold/*'
+            - !Sub 'arn:${AWS::Partition}:s3:::${Balde}/quarentena/*'
+          - Effect: Allow
+            Action: s3:ListBucket
+            Resource:
+            - !Sub 'arn:${AWS::Partition}:s3:::${Balde}'
+          - Effect: Allow
+            Action:
+            - logs:CreateLogGroup
+            - logs:CreateLogStream
+            - logs:PutLogEvents
+            Resource:
+            - !Sub 'arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws-glue/*'
+  PapelDoCrawler:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+        - Effect: Allow
+          Principal:
+            Service: glue.amazonaws.com
+          Action: sts:AssumeRole
+          Condition:
+            StringEquals:
+              aws:SourceAccount: !Ref 'AWS::AccountId'
+      Policies:
+      - PolicyName: lago
+        PolicyDocument:
+          Version: '2012-10-17'
+          Statement:
+          - Effect: Allow
+            Action: s3:GetObject
+            Resource:
+            - !Sub 'arn:${AWS::Partition}:s3:::${Balde}/bronze/*'
+          - Effect: Allow
+            Action: s3:ListBucket
+            Resource:
+            - !Sub 'arn:${AWS::Partition}:s3:::${Balde}'
+          - Effect: Allow
+            Action:
+            - glue:GetDatabase
+            - glue:GetTable
+            - glue:GetTables
+            - glue:CreateTable
+            - glue:UpdateTable
+            - glue:GetPartitions
+            - glue:BatchGetPartition
+            - glue:BatchCreatePartition
+            - glue:UpdatePartition
+            Resource:
+            - !Sub 'arn:${AWS::Partition}:glue:${AWS::Region}:${AWS::AccountId}:catalog'
+            - !Sub 'arn:${AWS::Partition}:glue:${AWS::Region}:${AWS::AccountId}:database/bronze'
+            - !Sub 'arn:${AWS::Partition}:glue:${AWS::Region}:${AWS::AccountId}:table/bronze/*'
+          - Effect: Allow
+            Action:
+            - logs:CreateLogGroup
+            - logs:CreateLogStream
+            - logs:PutLogEvents
+            Resource:
+            - !Sub 'arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws-glue/*'
+  Crawler:
+    Type: AWS::Glue::Crawler
+    Properties:
+      Name: novatech-bronze
+      Role: !Sub '${PapelDoCrawler.Arn}'
+      DatabaseName: !Ref 'BancoBronze'
+      Targets:
+        S3Targets:
+        - Path: !Sub 's3://${Balde}/bronze/salesforce/opportunity/'
+        - Path: !Sub 's3://${Balde}/bronze/salesforce/lead/'
+      RecrawlPolicy:
+        RecrawlBehavior: CRAWL_NEW_FOLDERS_ONLY
+      SchemaChangePolicy:
+        UpdateBehavior: LOG
+        DeleteBehavior: LOG
+  JobSilver:
+    Type: AWS::Glue::Job
+    Properties:
+      Name: novatech-silver
+      Role: !Sub '${PapelDoGlue.Arn}'
+      GlueVersion: '5.0'
+      WorkerType: G.1X
+      NumberOfWorkers: 2
+      Timeout: 15
+      MaxRetries: 0
+      ExecutionProperty:
+        MaxConcurrentRuns: 1
+      Command:
+        Name: glueetl
+        PythonVersion: '3'
+        ScriptLocation: !Sub 's3://${Balde}/codigo/job.py'
+      DefaultArguments:
+        --ETAPA: silver
+        --RAIZ: !Sub 's3://${Balde}'
+        --extra-py-files: !Sub 's3://${Balde}/codigo/lago.zip'
+        --enable-metrics: 'true'
+        --job-bookmark-option: job-bookmark-disable
+  JobGold:
+    Type: AWS::Glue::Job
+    Properties:
+      Name: novatech-gold
+      Role: !Sub '${PapelDoGlue.Arn}'
+      GlueVersion: '5.0'
+      WorkerType: G.1X
+      NumberOfWorkers: 2
+      Timeout: 15
+      MaxRetries: 0
+      ExecutionProperty:
+        MaxConcurrentRuns: 1
+      Command:
+        Name: glueetl
+        PythonVersion: '3'
+        ScriptLocation: !Sub 's3://${Balde}/codigo/job.py'
+      DefaultArguments:
+        --ETAPA: gold
+        --RAIZ: !Sub 's3://${Balde}'
+        --extra-py-files: !Sub 's3://${Balde}/codigo/lago.zip'
+        --enable-metrics: 'true'
+        --job-bookmark-option: job-bookmark-disable
+  Agenda:
+    Type: AWS::Glue::Trigger
+    Properties:
+      Type: SCHEDULED
+      Schedule: cron(0 7 * * ? *)
+      StartOnCreation: true
+      Actions:
+      - JobName: !Ref 'JobSilver'
+  AgendaDoCrawler:
+    Type: AWS::Glue::Trigger
+    Properties:
+      Type: SCHEDULED
+      Schedule: cron(0 8 ? * MON *)
+      StartOnCreation: true
+      Actions:
+      - CrawlerName: !Ref 'Crawler'
+  DepoisDaSilver:
+    Type: AWS::Glue::Trigger
+    Properties:
+      Type: CONDITIONAL
+      StartOnCreation: true
+      Actions:
+      - JobName: !Ref 'JobGold'
+      Predicate:
+        Conditions:
+        - JobName: !Ref 'JobSilver'
+          LogicalOperator: EQUALS
+          State: SUCCEEDED
+  Consultas:
+    Type: AWS::Athena::WorkGroup
+    Properties:
+      Name: novatech
+      WorkGroupConfiguration:
+        EnforceWorkGroupConfiguration: true
+        BytesScannedCutoffPerQuery: 104857600
+        PublishCloudWatchMetricsEnabled: true
+        EngineVersion:
+          SelectedEngineVersion: Athena engine version 3
+        ResultConfiguration:
+          OutputLocation: !Sub 's3://${Balde}/athena/'
+          EncryptionConfiguration:
+            EncryptionOption: SSE_S3
+  Avisos:
+    Type: AWS::SNS::Topic
+    Properties:
+      Subscription:
+      - Protocol: email
+        Endpoint: !Ref 'EmailDoAlarme'
+  AvisosPolitica:
+    Type: AWS::SNS::TopicPolicy
+    Properties:
+      Topics:
+      - !Ref 'Avisos'
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+        - Effect: Allow
+          Principal:
+            Service: events.amazonaws.com
+          Action: sns:Publish
+          Resource: !Ref 'Avisos'
+  JobFalhou:
+    Type: AWS::Events::Rule
+    Properties:
+      EventPattern:
+        source:
+        - aws.glue
+        detail-type:
+        - Glue Job State Change
+        detail:
+          jobName:
+          - novatech-silver
+          - novatech-gold
+          state:
+          - FAILED
+          - TIMEOUT
+          - ERROR
+      Targets:
+      - Arn: !Ref 'Avisos'
+        Id: email
