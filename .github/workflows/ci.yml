@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - run: pip install ruff==0.17.6 cfn-lint==1.61.0
+      - run: ruff check .
+      - run: cfn-lint infra/template.yaml
+
+  testes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+          cache: pip
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - run: pip install -r requirements.txt
+      - run: pytest -q
+
+  glue:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: python -m fabrica.bronze saida && chmod -R 777 saida && zip -qr lago.zip lago && chmod 644 lago.zip
+      # a imagem oficial do Glue 5: os dois jobs do jeito que o Glue roda, com o código num zip
+      - run: |
+          for etapa in silver gold; do
+            docker run --rm -v "$PWD:/home/hadoop/workspace" public.ecr.aws/glue/aws-glue-libs:5 \
+              spark-submit --py-files /home/hadoop/workspace/lago.zip /home/hadoop/workspace/lago/job.py \
+              --ETAPA $etapa --RAIZ file:///home/hadoop/workspace/saida --JOB_NAME novatech-$etapa 2> erro.log | tee -a saida.log || { tail -40 erro.log; exit 1; }
+          done
+          grep -q '"atuais": 1894' saida.log
+          grep -q '"pipeline_diario": 124' saida.log
+      - run: python -m fabrica.consultar saida
