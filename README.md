@@ -6,7 +6,7 @@
 
 Três camadas no S3 (bronze, silver e gold), dois jobs PySpark no Glue e consultas no Athena, sobre as cópias do Salesforce que o [projeto 05](https://github.com/amaral-code/aws-salesforce-ingestion) grava. Dados sintéticos, do [gerador](https://github.com/amaral-code/novatech-data-generator) (01); a NovaTech é fictícia. É o projeto 06 da série.
 
-> **Metade rodou na AWS de verdade (03/12/2026).** Catálogo e Athena, sim. Os jobs do Glue e o Crawler, **não**: a AWS recusou a criação na minha conta nova (`Account is denied access`). As camadas consultadas foram geradas pelos mesmos jobs PySpark fora da AWS, e o CI os roda na imagem oficial do Glue 5.
+> **Metade funciona na AWS desde 03/12/2026.** Catálogo e Athena, sim. Os jobs do Glue e o Crawler, **não**: a AWS recusou a criação na minha conta nova (`Account is denied access`). As camadas consultadas foram geradas pelos mesmos jobs PySpark fora da AWS, e o CI os roda na imagem oficial do Glue 5.
 
 ## Problema
 
@@ -22,6 +22,15 @@ A bronze guarda cada versão de cada registro, com repetição de propósito. Qu
 | gold | funil por dia, fechamento por mês e conversão por canal |
 
 As [decisões e os critérios](docs/decisoes.md) foram escritos antes do código. O [template](infra/template.yaml) sai do mesmo contrato que os jobs usam, então a tabela do catálogo não pode divergir do que é gravado.
+
+## No ar
+
+| | |
+| --- | --- |
+| Serviços da AWS | S3, Glue Data Catalog, Athena e CloudFormation |
+| Região | us-east-2 |
+| Estado em 03/12/2026 | as tabelas e as quatro consultas respondem no Athena; os jobs do Glue não estão ligados, e os dados só mudam se forem enviados de novo |
+| Até quando | plano gratuito da AWS, que termina em junho de 2027 (antes, se o crédito acabar); depois a conta fecha, e os templates recriam tudo |
 
 ## Resultado
 
@@ -112,7 +121,7 @@ Conta nova sem acesso ao Glue: acrescente `ComCrawler=nao ComJobs=nao`, e ficam 
 
 ## English
 
-A bronze/silver/gold data lake for NovaTech, a fictional B2B SaaS: two PySpark Glue jobs and Athena queries over the Salesforce copies from project 05. Project 06 of a series. **Half of it has run on real AWS:** the catalog and Athena did; AWS refused to create Glue jobs and the crawler in this new account, so the layers were produced by the same PySpark jobs outside AWS.
+A bronze/silver/gold data lake for NovaTech, a fictional B2B SaaS: two PySpark Glue jobs and Athena queries over the Salesforce copies from project 05. Project 06 of a series. **Half of it is live on AWS since 2026-12-03** (free plan, expected to last until June 2027): the catalog and Athena; AWS refused to create Glue jobs and the crawler in this new account, so the layers were produced by the same PySpark jobs outside AWS.
 
 **Problem.** Bronze keeps every version with intended duplicates. Summing it directly shows 334 open-deal rows worth R$ 8.67M; the truth is 94 deals and R$ 2.29M.
 
