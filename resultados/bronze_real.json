@@ -1,0 +1,85 @@
+{
+  "contas": {
+    "silver": {
+      "opportunity": {
+        "lidas": 1902,
+        "ruins": 5,
+        "versoes": 1897,
+        "atuais": 1894
+      },
+      "lead": {
+        "lidas": 6376,
+        "ruins": 0,
+        "versoes": 6376,
+        "atuais": 6347
+      }
+    },
+    "gold": {
+      "pipeline_diario": 4,
+      "fechamento_mensal": 46,
+      "conversao_por_canal": 7
+    }
+  },
+  "quarentena_oportunidades": [
+    {
+      "motivo": "valor negativo ou vazio",
+      "IsDeleted": true,
+      "count": 5
+    }
+  ],
+  "pipeline_aberto": {
+    "negocios": 94,
+    "valor": 2293920.0
+  },
+  "conversao_por_canal": [
+    {
+      "canal": "Google Ads",
+      "leads_no_lago": 1659,
+      "convertidos": 0,
+      "taxa_no_lago": 0.0,
+      "taxa_verdadeira": 17.6
+    },
+    {
+      "canal": "LinkedIn Ads",
+      "leads_no_lago": 1048,
+      "convertidos": 0,
+      "taxa_no_lago": 0.0,
+      "taxa_verdadeira": 21.2
+    },
+    {
+      "canal": "E-mail",
+      "leads_no_lago": 1239,
+      "convertidos": 0,
+      "taxa_no_lago": 0.0,
+      "taxa_verdadeira": 16.4
+    },
+    {
+      "canal": "Webinar",
+      "leads_no_lago": 747,
+      "convertidos": 0,
+      "taxa_no_lago": 0.0,
+      "taxa_verdadeira": 21.2
+    },
+    {
+      "canal": "Evento",
+      "leads_no_lago": 484,
+      "convertidos": 0,
+      "taxa_no_lago": 0.0,
+      "taxa_verdadeira": 23.2
+    },
+    {
+      "canal": "Indicação",
+      "leads_no_lago": 446,
+      "convertidos": 0,
+      "taxa_no_lago": 0.0,
+      "taxa_verdadeira": 32.9
+    },
+    {
+      "canal": "Orgânico",
+      "leads_no_lago": 724,
+      "convertidos": 0,
+      "taxa_no_lago": 0.0,
+      "taxa_verdadeira": 22.3
+    }
+  ]
+}
