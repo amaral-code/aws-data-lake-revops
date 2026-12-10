@@ -2,7 +2,11 @@
 from pyspark.sql import SparkSession
 from pyspark.sql import functions as F
 
-from .contrato import GOLD
+from .contrato import GOLD, NOVO_NEGOCIO
+
+
+class ConversaoZerada(Exception):
+    pass
 
 
 def rodar(spark: SparkSession, raiz: str) -> dict:
@@ -21,8 +25,19 @@ def rodar(spark: SparkSession, raiz: str) -> dict:
                   .agg(F.sum(F.col("ganha").cast("bigint")).alias("ganhos"), F.sum((~F.col("ganha")).cast("bigint")).alias("perdidos"),
                        F.sum(F.when(F.col("ganha"), F.col("valor")).otherwise(0.0)).alias("valor_ganho"),
                        F.avg(F.col("ganha").cast("double")).alias("taxa_de_ganho")))
-    conversao = lead.groupBy("canal").agg(F.count("*").alias("leads"), F.sum(F.col("convertido").cast("bigint")).alias("convertidos"),
-                                          F.avg(F.col("convertido").cast("double")).alias("taxa"))
+    # lead convertido pode não estar no lago: a migração (projeto 03) o carregou como conta e oportunidade, e a
+    # oportunidade guarda o canal. Novo negócio com canal e sem lead que aponte para ele conta como um lead
+    # convertido; o que tem lead (conversão nativa do Salesforce) já está contado pelo lead
+    ligadas = lead.filter("convertido AND oportunidade_convertida IS NOT NULL").select(F.col("oportunidade_convertida").alias("id"))
+    sem_lead = (op.filter(F.col("tipo").isin(NOVO_NEGOCIO) & F.col("canal").isNotNull()).join(ligadas, "id", "left_anti")
+                .select("canal", F.lit(True).alias("convertido")))
+    todos = lead.select("canal", "convertido").unionByName(sem_lead)
+    conversao = todos.groupBy("canal").agg(F.count("*").alias("leads"), F.sum(F.col("convertido").cast("bigint")).alias("convertidos"),
+                                           F.avg(F.col("convertido").cast("double")).alias("taxa"))
+    total = conversao.agg(F.sum("leads").alias("l"), F.sum("convertidos").alias("c")).first()
+    if total.l and not total.c:
+        # 0% em todo canal não é resultado, é dado faltando: melhor parar que publicar
+        raise ConversaoZerada(f"{total.l} leads e nenhum convertido, nem por lead nem por oportunidade com canal")
     contas = {}
     for nome, df in (("pipeline_diario", pipeline), ("fechamento_mensal", fechamento), ("conversao_por_canal", conversao)):
         colunas = list(GOLD[nome])

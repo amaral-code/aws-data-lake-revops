@@ -12,10 +12,12 @@ BRONZE = {
 }
 SILVER = {
     "oportunidade_versoes": {"id": "string", "id_novatech": "string", "conta_id": "string", "etapa": "string", "valor": "double", "tipo": "string",
+                             "canal": "string",
                              "criada_em": "date", "entrou_na_etapa_em": "date", "fechada": "boolean", "ganha": "boolean", "motivo_da_perda": "string",
                              "apagada": "boolean", "valido_de": "timestamp", "valido_ate": "timestamp"},
     "lead_versoes": {"id": "string", "id_novatech": "string", "situacao": "string", "canal": "string", "setor": "string", "porte": "string",
-                     "criado_em": "date", "convertido": "boolean", "convertido_em": "date", "apagado": "boolean", "valido_de": "timestamp",
+                     "criado_em": "date", "convertido": "boolean", "convertido_em": "date", "oportunidade_convertida": "string",
+                     "apagado": "boolean", "valido_de": "timestamp",
                      "valido_ate": "timestamp"},
 }
 SILVER |= {"oportunidade": {c: t for c, t in SILVER["oportunidade_versoes"].items() if c not in ("apagada", "valido_ate")},
@@ -25,4 +27,6 @@ GOLD = {
     "fechamento_mensal": {"mes": "date", "ganhos": "bigint", "perdidos": "bigint", "valor_ganho": "double", "taxa_de_ganho": "double"},
     "conversao_por_canal": {"canal": "string", "leads": "bigint", "convertidos": "bigint", "taxa": "double"},
 }
+# tipo da oportunidade que nasce de um lead: o rótulo do CRM e o código do gerador (bronze fabricada)
+NOVO_NEGOCIO = ["Novo negócio", "novo_negocio"]
 ETAPAS = ["Qualificação", "Descoberta", "Proposta", "Negociação", "Fechada Ganha", "Fechada Perdida"]

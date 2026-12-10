@@ -3,8 +3,8 @@
     "silver": {
       "opportunity": {
         "lidas": 1902,
-        "ruins": 5,
-        "versoes": 1897,
+        "ruins": 0,
+        "versoes": 1902,
         "atuais": 1894
       },
       "lead": {
@@ -20,13 +20,7 @@
       "conversao_por_canal": 7
     }
   },
-  "quarentena_oportunidades": [
-    {
-      "motivo": "valor negativo ou vazio",
-      "IsDeleted": true,
-      "count": 5
-    }
-  ],
+  "quarentena_oportunidades": [],
   "pipeline_aberto": {
     "negocios": 94,
     "valor": 2293920.0
@@ -34,51 +28,51 @@
   "conversao_por_canal": [
     {
       "canal": "Google Ads",
-      "leads_no_lago": 1659,
-      "convertidos": 0,
-      "taxa_no_lago": 0.0,
+      "leads_no_lago": 2013,
+      "convertidos": 354,
+      "taxa_no_lago": 17.6,
       "taxa_verdadeira": 17.6
     },
     {
       "canal": "LinkedIn Ads",
-      "leads_no_lago": 1048,
-      "convertidos": 0,
-      "taxa_no_lago": 0.0,
+      "leads_no_lago": 1330,
+      "convertidos": 282,
+      "taxa_no_lago": 21.2,
       "taxa_verdadeira": 21.2
     },
     {
       "canal": "E-mail",
-      "leads_no_lago": 1239,
-      "convertidos": 0,
-      "taxa_no_lago": 0.0,
+      "leads_no_lago": 1482,
+      "convertidos": 243,
+      "taxa_no_lago": 16.4,
       "taxa_verdadeira": 16.4
     },
     {
       "canal": "Webinar",
-      "leads_no_lago": 747,
-      "convertidos": 0,
-      "taxa_no_lago": 0.0,
+      "leads_no_lago": 948,
+      "convertidos": 201,
+      "taxa_no_lago": 21.2,
       "taxa_verdadeira": 21.2
     },
     {
       "canal": "Evento",
-      "leads_no_lago": 484,
-      "convertidos": 0,
-      "taxa_no_lago": 0.0,
+      "leads_no_lago": 630,
+      "convertidos": 146,
+      "taxa_no_lago": 23.2,
       "taxa_verdadeira": 23.2
     },
     {
       "canal": "Indicação",
-      "leads_no_lago": 446,
-      "convertidos": 0,
-      "taxa_no_lago": 0.0,
+      "leads_no_lago": 665,
+      "convertidos": 219,
+      "taxa_no_lago": 32.9,
       "taxa_verdadeira": 32.9
     },
     {
       "canal": "Orgânico",
-      "leads_no_lago": 724,
-      "convertidos": 0,
-      "taxa_no_lago": 0.0,
+      "leads_no_lago": 932,
+      "convertidos": 208,
+      "taxa_no_lago": 22.3,
       "taxa_verdadeira": 22.3
     }
   ]

@@ -161,3 +161,33 @@ def test_job_aceita_os_argumentos_do_glue(lago, capsys):
     from lago import job
     job.main(["--ETAPA", "gold", "--RAIZ", str(lago[0]), "--JOB_NAME", "x"])
     assert json.loads(capsys.readouterr().out.splitlines()[-1]) == lago[1]["gold"]
+
+
+def test_apagado_sem_valor_chega_a_silver(tmp_path, spark):
+    # na org, negócio de teste apagado vem sem valor; ir para a quarentena escondia a exclusão
+    gravar(tmp_path, "opportunity", [OP, OP | {"IsDeleted": True, "Amount": None, "SystemModstamp": T + timedelta(hours=1)}])
+    gravar(tmp_path, "lead", [LEAD])
+    assert silver.rodar(spark, str(tmp_path))["opportunity"] == {"lidas": 2, "ruins": 0, "versoes": 2, "atuais": 0}
+
+
+def test_conversao_conta_o_novo_negocio_quando_o_lead_nao_esta_no_lago(tmp_path, spark):
+    # como a migração (03) carrega: lead convertido vira conta e oportunidade, e só a oportunidade tem o canal
+    leads = [LEAD | {"Id": f"00Q{i}", "LeadSource": "E-mail"} for i in range(3)]
+    # conversão nativa: o lead aponta para a oportunidade, que não pode contar duas vezes
+    leads.append(LEAD | {"Id": "00QN", "LeadSource": "Evento", "IsConverted": True, "ConvertedDate": date(2026, 11, 2), "ConvertedOpportunityId": "006N"})
+    gravar(tmp_path, "lead", leads)
+    gravar(tmp_path, "opportunity", [OP | {"Type": "Novo negócio", "LeadSource": "E-mail"}, OP | {"Id": "006X", "Type": "Expansão", "LeadSource": "E-mail"},
+                                     OP | {"Id": "006N", "Type": "Novo negócio", "LeadSource": "Evento"}])
+    silver.rodar(spark, str(tmp_path))
+    gold.rodar(spark, str(tmp_path))
+    c = {x["canal"]: (x["leads"], x["convertidos"]) for x in ler(tmp_path, "gold/conversao_por_canal")}
+    assert c == {"E-mail": (4, 1), "Evento": (1, 1)}
+
+
+def test_conversao_zerada_para_antes_de_publicar(tmp_path, spark):
+    gravar(tmp_path, "lead", [LEAD | {"Id": f"00Q{i}", "LeadSource": "E-mail"} for i in range(3)])
+    gravar(tmp_path, "opportunity", [OP | {"Type": "Expansão", "LeadSource": "E-mail"}])
+    silver.rodar(spark, str(tmp_path))
+    with pytest.raises(gold.ConversaoZerada, match="3 leads"):
+        gold.rodar(spark, str(tmp_path))
+    assert not (tmp_path / "gold").exists()

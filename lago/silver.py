@@ -6,11 +6,12 @@ from .contrato import BRONZE, ETAPAS, SILVER
 
 TETO_DE_RUINS = 0.01
 NOMES = {
-    "opportunity": {"id": "Id", "id_novatech": "ID_NovaTech__c", "conta_id": "AccountId", "etapa": "StageName", "valor": "Amount", "tipo": "Type",
+    "opportunity": {"id": "Id", "id_novatech": "ID_NovaTech__c", "conta_id": "AccountId", "etapa": "StageName", "valor": "Amount", "tipo": "Type", "canal": "LeadSource",
                     "criada_em": "CreatedDate", "entrou_na_etapa_em": "Entrou_na_Etapa_em__c", "fechada": "IsClosed", "ganha": "IsWon",
                     "motivo_da_perda": "Motivo_da_Perda__c", "apagada": "IsDeleted"},
     "lead": {"id": "Id", "id_novatech": "ID_NovaTech__c", "situacao": "Status", "canal": "LeadSource", "setor": "Industry", "porte": "Porte_da_Empresa__c",
-             "criado_em": "CreatedDate", "convertido": "IsConverted", "convertido_em": "ConvertedDate", "apagado": "IsDeleted"},
+             "criado_em": "CreatedDate", "convertido": "IsConverted", "convertido_em": "ConvertedDate",
+             "oportunidade_convertida": "ConvertedOpportunityId", "apagado": "IsDeleted"},
 }
 TABELA = {"opportunity": "oportunidade", "lead": "lead"}
 
@@ -30,7 +31,9 @@ def regras(objeto: str) -> dict:
          "sem data de criação": F.col("CreatedDate").isNull()}
     if objeto == "opportunity":
         r |= {"etapa desconhecida": ~F.coalesce(F.col("StageName").isin(ETAPAS), F.lit(False)),
-              "valor negativo ou vazio": F.coalesce(F.col("Amount") < 0, F.lit(True)),
+              # registro apagado passa sem valor: a exclusão precisa chegar à silver. Na org, 5 negócios de
+              # teste apagados e sem valor iam para a quarentena, e uma limpeza de mais de 1% pararia o lago
+              "valor negativo ou vazio": ~F.coalesce(F.col("IsDeleted"), F.lit(False)) & F.coalesce(F.col("Amount") < 0, F.lit(True)),
               "etapa e IsClosed não batem": ~F.coalesce(F.col("IsClosed") == F.col("StageName").startswith("Fechada"), F.lit(False))}
     else:
         r |= {"convertido sem data": F.coalesce(F.col("IsConverted"), F.lit(True)) & F.col("ConvertedDate").isNull()}

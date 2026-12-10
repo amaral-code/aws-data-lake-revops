@@ -70,6 +70,8 @@ Resources:
             Type: double
           - Name: tipo
             Type: string
+          - Name: canal
+            Type: string
           - Name: criada_em
             Type: date
           - Name: entrou_na_etapa_em
@@ -121,6 +123,8 @@ Resources:
             Type: boolean
           - Name: convertido_em
             Type: date
+          - Name: oportunidade_convertida
+            Type: string
           - Name: apagado
             Type: boolean
           - Name: valido_de
@@ -155,6 +159,8 @@ Resources:
           - Name: valor
             Type: double
           - Name: tipo
+            Type: string
+          - Name: canal
             Type: string
           - Name: criada_em
             Type: date
@@ -203,6 +209,8 @@ Resources:
             Type: boolean
           - Name: convertido_em
             Type: date
+          - Name: oportunidade_convertida
+            Type: string
           - Name: valido_de
             Type: timestamp
           Location: !Sub 's3://${Balde}/silver/lead/'
