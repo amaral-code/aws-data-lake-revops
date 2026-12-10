@@ -8,6 +8,40 @@ Três camadas no S3 (bronze, silver e gold), dois jobs PySpark no Glue e consult
 
 > **Metade funciona na AWS desde 03/12/2026.** Catálogo e Athena, sim. Os jobs do Glue e o Crawler, **não**: a AWS recusou a criação na minha conta nova (`Account is denied access`). As camadas consultadas foram geradas pelos mesmos jobs PySpark fora da AWS, e o CI os roda na imagem oficial do Glue 5.
 
+## Como explicar em 1 minuto
+
+1. **Problema:** a bronze guarda cada versão de cada registro, com repetição de propósito. Somar direto nela dá 334 linhas de negócio aberto e R$ 8,67 milhões; o certo é 94 negócios e R$ 2,29 milhões.
+2. **Decisão:** três camadas no S3, PySpark no Glue 5 e Athena, com a silver guardando a história (`valido_de`, `valido_ate`) e não só o atual. Spark é exagero para 2 MB, e está escrito: ficou porque o mesmo código roda local, no CI e na AWS.
+3. **Engenharia:** catálogo gerado do mesmo contrato que os jobs usam, quarentena com teto de 1% que para **antes** de gravar, grupo do Athena com teto de 100 MB, CloudFormation com jobs e Crawler opcionais, 36 testes e os jobs na imagem oficial do Glue no CI.
+4. **Prova:** funil de 31 dias igual ao gerador; as 4 consultas no Athena de verdade iguais ao DuckDB; e, com a bronze real da org, 7 de 7 canais de conversão iguais ao gerador.
+5. **O que deu errado:** com a bronze real, o job terminou com sucesso e publicou **0% de conversão em todos os canais**. A migração (03) carrega o lead convertido como oportunidade, e só ela guarda o canal. Agora o gold conta pela oportunidade e para se tudo der 0%.
+
+## Onde ele entra
+
+```mermaid
+flowchart LR
+    G["01 gerador"] --> M["03 migração"] --> ORG["Salesforce<br/>org dos projetos 02 a 04"]
+    ORG -->|"todo dia às 3h"| I["05 ingestão<br/>Lambda"]
+    I --> B[("S3 bronze<br/>cada versão")]
+    B -->|"4h, Glue"| S[("silver<br/>atual e história")]
+    S --> O[("gold<br/>3 tabelas")]
+    B -. "linha ruim" .-> Q[("quarentena")]
+    O --> A["Athena<br/>4 perguntas em SQL"]
+```
+
+## O que rodou e onde
+
+| Peça | Ferramenta | Onde roda | Por quê |
+| --- | --- | --- | --- |
+| Transformação | PySpark 3.5, dois jobs (silver e gold) | local e CI (imagem oficial do Glue 5); na AWS, recusado | o mesmo código nos três lugares |
+| Catálogo | Glue Data Catalog, tabelas declaradas | AWS us-east-2, desde 03/12 | tipo trocado falha, não vira texto |
+| Consulta | Athena engine 3, grupo com teto de 100 MB | AWS us-east-2, desde 03/12 | consulta distraída não vira fatura |
+| Bronze de investigação | Glue Crawler, semanal | só no template | cobra 10 minutos no mínimo |
+| Agenda e aviso | gatilhos do Glue, EventBridge, SNS por e-mail | só no template | falha de job chega por e-mail |
+| Infraestrutura | CloudFormation gerado do contrato, cfn-lint | git | tabela e job não divergem |
+| Consultas locais | DuckDB, o mesmo SQL | local e CI | confere o SQL sem pagar Athena |
+| Bronze real | ferramenta do 05 (`na_org --guardar`), só leitura | local, contra a org | testa o lago com o que a ingestão grava de verdade |
+
 ## Problema
 
 A bronze guarda cada versão de cada registro, com repetição de propósito. Quem soma direto nela conta demais: são **334 linhas de negócio aberto, com R$ 8,67 milhões**, quando o certo é **94 negócios e R$ 2,29 milhões**.
@@ -21,7 +55,7 @@ A bronze guarda cada versão de cada registro, com repetição de propósito. Qu
 | quarentena | linha ruim, com o motivo; mais de 1% para o job antes de gravar |
 | gold | funil por dia, fechamento por mês e conversão por canal |
 
-As [decisões e os critérios](docs/decisoes.md) foram escritos antes do código. O [template](infra/template.yaml) sai do mesmo contrato que os jobs usam, então a tabela do catálogo não pode divergir do que é gravado.
+As [decisões, as alternativas e os critérios](docs/decisoes.md) foram escritos antes do código; o [runbook](docs/runbook.md) diz o que fazer quando um job para. O [template](infra/template.yaml) sai do mesmo contrato que os jobs usam, então a tabela do catálogo não pode divergir do que é gravado.
 
 ## No ar
 
@@ -67,7 +101,32 @@ Trocar CSV por Parquet é o que faz diferença. Por dia, seriam 1.008 arquivos e
 
 Todas muito abaixo dos 10 MB mínimos de cobrança, como a conta do item 2 previa.
 
-**6. Os testes pegam defeito.** Sete alterações propositais no código foram feitas uma a uma, e os testes falharam em todas. Um deles também achou um erro meu: na mesma sessão do Spark, a segunda execução lia dados velhos da memória.
+**6. Com a bronze real, a conversão bate nos 7 canais.** Em 10/12/2026, a ferramenta do 05 leu a org (1.902 oportunidades e 6.376 leads) e gravou a bronze no mesmo formato da Lambda. Os mesmos jobs rodaram sobre ela:
+
+| Canal | Antes do conserto | Depois | Gerador |
+| --- | ---: | ---: | ---: |
+| Indicação | 0% | 32,9% | 32,9% |
+| Evento | 0% | 23,2% | 23,2% |
+| Orgânico | 0% | 22,3% | 22,3% |
+| LinkedIn Ads | 0% | 21,2% | 21,2% |
+| Webinar | 0% | 21,2% | 21,2% |
+| Google Ads | 0% | 17,6% | 17,6% |
+| E-mail | 0% | 16,4% | 16,4% |
+
+Pipeline aberto igual à org: 94 negócios e R$ 2.293.920. Quarentena: de 5 linhas para 0.
+
+**7. Os testes pegam defeito.** Sete alterações propositais no código foram feitas uma a uma, e os testes falharam em todas. Um deles também achou um erro meu: na mesma sessão do Spark, a segunda execução lia dados velhos da memória.
+
+## Falhas e achados
+
+| O que aconteceu | Como apareceu | O que mudou |
+| --- | --- | --- |
+| Conversão de 0% em todos os canais, com o job terminando com sucesso | bronze real da org, 10/12 ([experimento](experimentos/bronze_real.py)) | o gold conta o novo negócio sem lead; 0% em tudo para o job (`ConversaoZerada`) |
+| 5 negócios de teste apagados e sem valor na quarentena: a exclusão não chegava à silver | mesmo experimento | apagado sem valor é aceito; com mais de 1% de limpeza, o lago pararia |
+| A segunda execução na mesma sessão do Spark lia a bronze antiga da memória | teste de rodar duas vezes | o cache é limpo no fim do job |
+| Cópias ordenadas comprimiam tanto que a comparação de formato não dizia nada | primeira versão da tabela de custo | mil vezes mais linhas, com valor variando e ordem embaralhada |
+| A AWS recusou criar jobs e Crawler na conta nova (`Account is denied access`) | implantação de 03/12 | parâmetros `ComJobs` e `ComCrawler`; só catálogo e Athena no ar |
+| O Crawler diário seria a parte mais cara do lago | conta pela tabela de preço | semanal |
 
 ## Recomendações
 
@@ -85,12 +144,15 @@ Todas muito abaixo dos 10 MB mínimos de cobrança, como a conta do item 2 previ
 - O painel no QuickSight, opcional, não foi feito.
 - **Jobs, Crawler, gatilhos e as permissões deles** nunca rodaram na AWS: só `cfn-lint`, testes de texto e a imagem oficial.
 - **Na AWS, o balde é próprio, com a bronze fabricada**, para não misturar com a ingestão real do 05.
+- **A bronze real foi lida da org pelo código do 05**, num S3 simulado, e não do balde da ingestão: em 10/12 a conta da AWS não estava acessível.
+- **O catálogo no ar é de 03/12:** não tem as 3 colunas novas (canal da oportunidade e oportunidade do lead). O template novo não foi implantado.
+- **O conserto supõe o caminho da migração (03):** lead convertido que não está no lago e oportunidade com canal. Se o CRM passar a converter pelo Salesforce, o lead aponta para a oportunidade e ela não conta duas vezes (há teste), mas lead convertido sem oportunidade fica de fora.
 
 ## CI/CD
 
 | Workflow | Quando | O que faz |
 | --- | --- | --- |
-| CI | push e pull request | ruff, cfn-lint, 33 testes com Spark e os dois jobs na imagem oficial do Glue 5 |
+| CI | push e pull request | ruff, cfn-lint, 36 testes com Spark e os dois jobs na imagem oficial do Glue 5 |
 | Release | tag `v*` | testa de novo e publica código, SQL e template; não implanta |
 | Dependabot | todo mês | pull request de dependências, testado pelo CI |
 
@@ -107,6 +169,8 @@ python -m lago.job --ETAPA silver --RAIZ saida
 python -m lago.job --ETAPA gold --RAIZ saida
 python -m fabrica.consultar saida                  # as 4 perguntas
 python -m fabrica.custos saida                     # a tabela de custo
+# com a bronze real: no projeto 05, python -m ferramentas.na_org <alias> --guardar real
+python experimentos/bronze_real.py real            # grava resultados/bronze_real.json
 ```
 
 Para implantar (**gera custo**), depois do projeto 05, envie `lago.zip` e `lago/job.py` para `s3://<balde>/codigo/` e rode:
@@ -123,9 +187,11 @@ Conta nova sem acesso ao Glue: acrescente `ComCrawler=nao ComJobs=nao`, e ficam 
 
 A bronze/silver/gold data lake for NovaTech, a fictional B2B SaaS: two PySpark Glue jobs and Athena queries over the Salesforce copies from project 05. Project 06 of a series. **Half of it is live on AWS since 2026-12-03** (free plan, expected to last until June 2027): the catalog and Athena; AWS refused to create Glue jobs and the crawler in this new account, so the layers were produced by the same PySpark jobs outside AWS.
 
+**One-minute pitch.** Bronze keeps every version, so summing it overcounts almost fourfold. Three S3 layers, PySpark on Glue 5, Athena; silver keeps history (`valid_from`/`valid_to`). Catalog generated from the same contract as the jobs, a 1% quarantine ceiling that stops before writing, a 100 MB per-query cap, 36 tests and the jobs run in the official Glue image in CI. Decisions with alternatives in `docs/decisoes.md`, incident steps in `docs/runbook.md`.
+
 **Problem.** Bronze keeps every version with intended duplicates. Summing it directly shows 334 open-deal rows worth R$ 8.67M; the truth is 94 deals and R$ 2.29M.
 
-**Result.** The daily pipeline matches the source generator on all 31 days, including test deals that existed and were later deleted. Re-running changes nothing. At today's size partitioning saves nothing, because Athena bills at least 10 MB per query; with 1,000x more (fabricated) rows, Parquet cuts CSV's cost from US$ 1.354 to about 0.05 per thousand queries. At list price Glue dominates: two one-minute daily jobs cost about US$ 0.88 a month. Seven deliberate code mutations were all caught. On real Athena the four queries returned the same values as DuckDB, reading 219 to 39,805 bytes. Format comparison bytes are computed from Parquet footers; overwrites are not atomic; history before the first load does not exist.
+**Result.** The daily pipeline matches the source generator on all 31 days, including test deals that existed and were later deleted. Re-running changes nothing. At today's size partitioning saves nothing, because Athena bills at least 10 MB per query; with 1,000x more (fabricated) rows, Parquet cuts CSV's cost from US$ 1.354 to about 0.05 per thousand queries. At list price Glue dominates: two one-minute daily jobs cost about US$ 0.88 a month. Seven deliberate code mutations were all caught. **Run on the real bronze from the org (2026-12-10), the job succeeded while publishing 0% conversion on all 7 channels:** the migration (project 03) loads converted leads as opportunities, and only the opportunity keeps the channel. Gold now counts new-business opportunities no lead points to, and refuses to publish if every channel is 0%; all 7 channels now match the generator (16.4% to 32.9%). The same run showed deleted test deals with no amount stuck in quarantine; they now pass. On real Athena the four queries returned the same values as DuckDB, reading 219 to 39,805 bytes. Format comparison bytes are computed from Parquet footers; overwrites are not atomic; history before the first load does not exist.
 
 ## Licença · License
 
