@@ -9,3 +9,7 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    ignore:
+      # o Glue 5.0 roda Spark 3.5: o pyspark local acompanha o da AWS, e não o mais novo
+      - dependency-name: pyspark
+        versions: [">=4"]
