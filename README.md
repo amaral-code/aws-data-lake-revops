@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/amaral-code/aws-data-lake-revops/actions/workflows/ci.yml/badge.svg)](https://github.com/amaral-code/aws-data-lake-revops/actions/workflows/ci.yml) [![Release](https://github.com/amaral-code/aws-data-lake-revops/actions/workflows/release.yml/badge.svg)](https://github.com/amaral-code/aws-data-lake-revops/actions/workflows/release.yml)
 
-[English below](#english)
+[English](README.en.md)
 
 Três camadas no S3 (bronze, silver e gold), dois jobs PySpark no Glue e consultas no Athena, sobre as cópias do Salesforce que o [projeto 05](https://github.com/amaral-code/aws-salesforce-ingestion) grava. Dados sintéticos, do [gerador](https://github.com/amaral-code/novatech-data-generator) (01); a NovaTech é fictícia. É o projeto 06 da série.
 
@@ -181,18 +181,6 @@ aws cloudformation deploy --template-file infra/template.yaml --stack-name novat
 
 Conta nova sem acesso ao Glue: acrescente `ComCrawler=nao ComJobs=nao`, e ficam só o catálogo e o Athena.
 
----
+## Licença
 
-## English
-
-A bronze/silver/gold data lake for NovaTech, a fictional B2B SaaS: two PySpark Glue jobs and Athena queries over the Salesforce copies from project 05. Project 06 of a series. **Half of it is live on AWS since 2026-12-03** (free plan, expected to last until June 2027): the catalog and Athena; AWS refused to create Glue jobs and the crawler in this new account, so the layers were produced by the same PySpark jobs outside AWS.
-
-**One-minute pitch.** Bronze keeps every version, so summing it overcounts almost fourfold. Three S3 layers, PySpark on Glue 5, Athena; silver keeps history (`valid_from`/`valid_to`). Catalog generated from the same contract as the jobs, a 1% quarantine ceiling that stops before writing, a 100 MB per-query cap, 36 tests and the jobs run in the official Glue image in CI. Decisions with alternatives in `docs/decisoes.md`, incident steps in `docs/runbook.md`.
-
-**Problem.** Bronze keeps every version with intended duplicates. Summing it directly shows 334 open-deal rows worth R$ 8.67M; the truth is 94 deals and R$ 2.29M.
-
-**Result.** The daily pipeline matches the source generator on all 31 days, including test deals that existed and were later deleted. Re-running changes nothing. At today's size partitioning saves nothing, because Athena bills at least 10 MB per query; with 1,000x more (fabricated) rows, Parquet cuts CSV's cost from US$ 1.354 to about 0.05 per thousand queries. At list price Glue dominates: two one-minute daily jobs cost about US$ 0.88 a month. Seven deliberate code mutations were all caught. **Run on the real bronze from the org (2026-12-10), the job succeeded while publishing 0% conversion on all 7 channels:** the migration (project 03) loads converted leads as opportunities, and only the opportunity keeps the channel. Gold now counts new-business opportunities no lead points to, and refuses to publish if every channel is 0%; all 7 channels now match the generator (16.4% to 32.9%). The same run showed deleted test deals with no amount stuck in quarantine; they now pass. On real Athena the four queries returned the same values as DuckDB, reading 219 to 39,805 bytes. Format comparison bytes are computed from Parquet footers; overwrites are not atomic; history before the first load does not exist.
-
-## Licença · License
-
-MIT.
+MIT
